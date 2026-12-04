@@ -14,7 +14,7 @@ FRAMES, SECONDS = 24, 30
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=SCALE, color_scheme="dark")
+    page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=SCALE, color_scheme="light")
     page.goto(url, wait_until="networkidle")
     page.wait_for_timeout(1500)
     # pre-warm every chart so Plotly has rendered before the tour reaches the annex

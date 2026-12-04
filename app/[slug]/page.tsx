@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import ChartsAnnex from "@/components/ChartsAnnex";
+import Facts from "@/components/Facts";
 import HedgeCalculator from "@/components/HedgeCalculator";
-import HedgeTiles from "@/components/HedgeTiles";
-import Icon from "@/components/Icon";
 import IdeaCard from "@/components/IdeaCard";
-import SectionBar from "@/components/SectionBar";
+import PlotlyChart from "@/components/PlotlyChart";
 import SectionBlock from "@/components/SectionBlock";
-import Tile from "@/components/Tile";
-import { fmtDate, fmtDateTime } from "@/lib/format";
+import { fmtDay, fmtValue } from "@/lib/format";
 import { PROJECTS, projectFor } from "@/lib/projects";
 import { loadSheet } from "@/lib/sheets";
+import { TERMS } from "@/lib/terms";
 
 export const revalidate = 1800;
 export const dynamicParams = false;
@@ -23,24 +20,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = projectFor(slug);
-  return { title: p ? `${p.name} morning sheet` : "Morning sheet", description: p?.short };
-}
-
-function Pager({ slug }: { slug: string }) {
-  const i = PROJECTS.findIndex((p) => p.slug === slug);
-  const prev = PROJECTS[(i - 1 + PROJECTS.length) % PROJECTS.length];
-  const next = PROJECTS[(i + 1) % PROJECTS.length];
-  return (
-    <nav className="pager" aria-label="Other sheets">
-      {[{ p: prev, dir: "Previous" }, { p: next, dir: "Next" }].map(({ p, dir }) => (
-        <Link key={dir} href={`/${p.slug}`} className={`pager-card ${dir === "Next" ? "next" : ""}`} style={{ "--c": p.accent } as React.CSSProperties}>
-          <span className="kicker">{dir} sheet</span>
-          <span className="pager-name"><Icon name={p.slug} size={18} />{p.name}</span>
-          <span className="pager-short">{p.short}</span>
-        </Link>
-      ))}
-    </nav>
-  );
+  return { title: p?.name, description: p?.short };
 }
 
 export default async function SheetPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -50,107 +30,77 @@ export default async function SheetPage({ params }: { params: Promise<{ slug: st
   const sheet = await loadSheet(slug).catch(() => null);
   if (!sheet) {
     return (
-      <div className="page-head">
-        <div className="kicker">{project.name}</div>
-        <h1>Sheet unavailable</h1>
-        <p className="sub">
-          The JSON at github.com/{project.repo}/sheet/{project.file} could not be read. It is regenerated every weekday after the US close.
-        </p>
-      </div>
+      <>
+        <h1>{project.name}</h1>
+        <p>This sheet is unavailable right now. Please try again later.</p>
+      </>
     );
   }
   const app = sheet.links.streamlit.startsWith("http") ? sheet.links.streamlit : project.app;
+  const ideas = sheet.ideas_title ?? "Trade ideas, ranked";
+  const contents = [
+    ["numbers", "Key numbers"],
+    ...(sheet.calculator ? [["calculator", "Price a hedge"]] : []),
+    ["read", "Analysis"],
+    ["ideas", ideas.split(",")[0]],
+    ...(sheet.charts.length ? [["charts", "Charts"]] : []),
+    ["notes", "Notes"],
+  ];
   return (
-    <div style={{ "--c": project.accent } as React.CSSProperties}>
-      <header className="page-head">
-        <div className="kicker">
-          <span className="live" aria-hidden />
-          {fmtDate(sheet.as_of)} · generated {fmtDateTime(sheet.generated_at)}
-        </div>
-        <div className="title-row">
-          <span className="title-icon"><Icon name={slug} size={22} /></span>
-          <h1>{sheet.title} morning sheet</h1>
-        </div>
-        <p className="sub">{sheet.subtitle}</p>
-        <div className="head-actions">
-          {app && (
-            <a className="btn" href={app} target="_blank" rel="noreferrer"><Icon name="app" size={15} />Interactive dashboard</a>
-          )}
-          <a className="btn ghost" href={sheet.links.repo} target="_blank" rel="noreferrer"><Icon name="github" size={15} />Code and data</a>
-        </div>
-      </header>
+    <>
+      <h1>{project.name}</h1>
+      <p>{project.short}</p>
+      <p className="muted">
+        Updated {fmtDay(sheet.as_of)} · <a href={sheet.links.repo}>Code and data</a>
+        {app && <> · <a href={app}>Interactive version</a></>}
+      </p>
 
-      <SectionBar title={`${sheet.title} morning sheet`} />
+      <h2 id="summary">Summary</h2>
+      <p>{sheet.headline}</p>
+      <p className="muted">
+        On this page:{" "}
+        {contents.map(([id, label], i) => (
+          <span key={id}>{i > 0 && ", "}<a href={`#${id}`}>{label}</a></span>
+        ))}
+      </p>
 
-      <section id="summary" data-section="Summary" className="anchor">
-        <p className="lede">{sheet.headline}</p>
-        {sheet.calculator ? (
-          <HedgeTiles tiles={sheet.tiles} />
-        ) : (
-          <section className="tiles" aria-label="Headline numbers">
-            {sheet.tiles.map((t, i) => (
-              <Tile key={i} t={t} />
-            ))}
-          </section>
-        )}
-      </section>
+      <h2 id="numbers">Key numbers</h2>
+      <Facts rows={sheet.tiles.map((t) => ({ label: t.label, value: fmtValue(t.value, t.unit), note: t.sub }))} />
+      <details>
+        <summary>What the terms mean</summary>
+        <ul>
+          {TERMS[project.slug].map(([term, meaning]) => (
+            <li key={term}><b>{term}</b>: {meaning}</li>
+          ))}
+        </ul>
+      </details>
 
       {sheet.calculator && <HedgeCalculator calc={sheet.calculator} />}
 
-      <div className="grid">
-        <div id="ideas" data-section={sheet.ideas_title ? sheet.ideas_title.split(",")[0] : "Trade ideas"} className="anchor">
-          <div className="col-title">
-            <h2>{sheet.ideas_title ?? "Trade ideas, ranked"}</h2>
-            <span className="rule" />
-          </div>
-          <div className="ideas">
-            {sheet.ideas.map((idea) => (
-              <IdeaCard key={idea.rank} idea={idea} />
-            ))}
-          </div>
-          <p className="footnote" style={{ marginTop: 10 }}>{sheet.method}</p>
-        </div>
-        <div id="read" data-section="The read" className="anchor">
-          <div className="col-title">
-            <h2>The read</h2>
-            <span className="rule" />
-          </div>
-          {sheet.sections.map((s, i) => (
-            <SectionBlock key={i} s={s} />
-          ))}
-        </div>
-      </div>
+      <h2 id="read">Analysis</h2>
+      {sheet.sections.map((s, i) => (
+        <SectionBlock key={i} s={s} />
+      ))}
 
-      <div style={{ height: 28 }} />
-      <ChartsAnnex charts={sheet.charts} fromApp={Boolean(app)} />
+      <h2 id="ideas">{ideas}</h2>
+      {sheet.ideas.map((idea) => (
+        <IdeaCard key={idea.rank} idea={idea} />
+      ))}
 
-      <div className="notes anchor" id="notes" data-section="Caveats">
-        <div>
-          <h4>Caveats</h4>
-          <ul>
-            {sheet.caveats.map((c, i) => (
-              <li key={i}>{c}</li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h4>Source</h4>
-          <ul>
-            <li>
-              Code and data: <a href={sheet.links.repo} target="_blank" rel="noreferrer">{sheet.links.repo.replace("https://", "")}</a>
-            </li>
-            {app && (
-              <li>
-                Full interactive app: <a href={app} target="_blank" rel="noreferrer">{app.replace("https://", "")}</a>
-              </li>
-            )}
-            <li>This page reads <span className="mono">sheet/{project.file}</span>, {"refresh" in project ? project.refresh : "rebuilt by GitHub Actions on weekdays after the close"}.</li>
-            {sheet.warnings.length > 0 && <li>Build warnings: {sheet.warnings.join("; ")}</li>}
-          </ul>
-        </div>
-      </div>
+      {sheet.charts.length > 0 && <h2 id="charts">Charts</h2>}
+      {sheet.charts.map((c) => (
+        <PlotlyChart key={c.id} chart={c} />
+      ))}
 
-      <Pager slug={slug} />
-    </div>
+      <h2 id="notes">Notes</h2>
+      <p>{sheet.method}</p>
+      <ul>
+        {sheet.caveats.map((c, i) => (
+          <li key={i}>{c}</li>
+        ))}
+        {"refresh" in project && <li>This page is {project.refresh}.</li>}
+        {sheet.warnings.length > 0 && <li>Build warnings: {sheet.warnings.join("; ")}</li>}
+      </ul>
+    </>
   );
 }

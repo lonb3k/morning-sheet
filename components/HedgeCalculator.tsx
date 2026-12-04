@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Facts from "./Facts";
 import { fmtNum, fmtSigned } from "@/lib/format";
 import type { CalcMarket, Calculator } from "@/lib/types";
-import "./HedgeCalculator.css";
 
 /* ---------- Black-76 on the future, flat vol ---------- */
 
@@ -142,7 +142,7 @@ function PayoffChart({ fwd, series, unit, side }: { fwd: number; series: Series[
 
   return (
     <div className="calc-chart" ref={ref}>
-      <div className="calc-caption">
+      <div className="muted">
         Price {side === "producer" ? "received" : "paid"} under each hedge, against the market price at expiry ({unit})
       </div>
       <div className="calc-legend" aria-hidden>
@@ -157,7 +157,7 @@ function PayoffChart({ fwd, series, unit, side }: { fwd: number; series: Series[
         aria-label={`Effective price ${side === "producer" ? "received" : "paid"} against the price at expiry, for each hedge`}>
         {yt.map((v, i) => (
           <g key={i}>
-            <line x1={m.l} x2={width - m.r} y1={Y(v)} y2={Y(v)} stroke="var(--border)" />
+            <line x1={m.l} x2={width - m.r} y1={Y(v)} y2={Y(v)} stroke="var(--line)" />
             <text x={m.l - 8} y={Y(v) + 4} textAnchor="end" className="calc-tick">{fmtNum(v, yd)}</text>
           </g>
         ))}
@@ -170,9 +170,9 @@ function PayoffChart({ fwd, series, unit, side }: { fwd: number; series: Series[
         ))}
         {hover !== null && (
           <g>
-            <line x1={X(hover)} x2={X(hover)} y1={m.t} y2={h - m.b} stroke="var(--border-strong)" />
+            <line x1={X(hover)} x2={X(hover)} y1={m.t} y2={h - m.b} stroke="#c9c7c1" />
             {series.map((s) => (
-              <circle key={s.key} cx={X(hover)} cy={Y(s.f(hover))} r="4" fill={s.color} stroke="var(--surface-1)" strokeWidth="2" />
+              <circle key={s.key} cx={X(hover)} cy={Y(s.f(hover))} r="4" fill={s.color} stroke="#fff" strokeWidth="2" />
             ))}
           </g>
         )}
@@ -184,7 +184,7 @@ function PayoffChart({ fwd, series, unit, side }: { fwd: number; series: Series[
           <div className="muted">At {fmtNum(hover, dg)} {unit} on expiry, {side === "producer" ? "you receive" : "you pay"}</div>
           {series.map((s) => (
             <div key={s.key} className="row">
-              <span><i style={{ background: s.color }} />{s.label}</span>
+              <span>{s.label}</span>
               <b>{fmtNum(s.f(hover), dg)}</b>
             </div>
           ))}
@@ -214,20 +214,6 @@ export default function HedgeCalculator({ calc }: { calc: Calculator }) {
     setUseBench(false);
     setQty(volumeOf(markets[i].unit).qty);
   };
-  const sectionRef = useRef<HTMLElement>(null);
-  const [flash, setFlash] = useState(0);
-  // Tiles and the ⌘K palette ask for a market by name
-  useEffect(() => {
-    const onSelect = (e: Event) => {
-      const i = markets.findIndex((m) => m.name === (e as CustomEvent<string>).detail);
-      if (i < 0) return;
-      pickMarket(i);
-      setFlash((n) => n + 1);
-      sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    };
-    window.addEventListener("hedge:select", onSelect);
-    return () => window.removeEventListener("hedge:select", onSelect);
-  });
   const pickSide = (s: Side) => {
     setSide(s);
     setLevel(s === "producer" ? 90 : 110);
@@ -257,130 +243,106 @@ export default function HedgeCalculator({ calc }: { calc: Calculator }) {
   const grow = Math.exp(r * t); // premium paid today, carried to expiry
   const series: Series[] = side === "producer"
     ? [
-        { key: "none", label: "Unhedged", color: "var(--text-muted)", dash: "4 4", f: (s) => s },
+        { key: "none", label: "Unhedged", color: "var(--muted)", dash: "4 4", f: (s) => s },
         { key: "fwd", label: "Forward", color: "var(--blue)", f: () => f },
         { key: "opt", label: `Put ${level}%`, color: "var(--orange)", f: (s) => Math.max(s, k) - res.prem * grow },
         ...(res.other ? [{ key: "col", label: "Zero-cost collar", color: "var(--aqua)", f: (s: number) => Math.min(Math.max(s, k), res.other as number) }] : []),
       ]
     : [
-        { key: "none", label: "Unhedged", color: "var(--text-muted)", dash: "4 4", f: (s) => s },
+        { key: "none", label: "Unhedged", color: "var(--muted)", dash: "4 4", f: (s) => s },
         { key: "fwd", label: "Forward", color: "var(--blue)", f: () => f },
         { key: "opt", label: `Call ${level}%`, color: "var(--orange)", f: (s) => Math.min(s, k) + res.prem * grow },
         ...(res.other ? [{ key: "col", label: "Zero-cost collar", color: "var(--aqua)", f: (s: number) => Math.max(Math.min(s, k), res.other as number) }] : []),
       ];
 
   const fwdVsFront = (f / front.price - 1) * 100;
-  const verb = side === "producer" ? "sell" : "buy";
+  const producer = side === "producer";
 
   return (
-    <section className="calc" aria-label="Hedge calculator" id="calculator" data-section="Price a hedge" ref={sectionRef}>
-      <div className="col-title">
-        <h2>Price a hedge</h2>
-        <span className="rule" />
-      </div>
-      <div className="calc-grid">
-        <div className="calc-controls">
-          <label>
-            <span>Market</span>
-            <select id="calc-market" value={mi} onChange={(e) => pickMarket(Number(e.target.value))}>
-              {markets.map((m, i) => (
-                <option key={m.name} value={i}>{m.name}</option>
-              ))}
-            </select>
-          </label>
-          <div className="calc-field">
-            <span>The client</span>
-            <div className="seg" role="group">
-              <button type="button" aria-pressed={side === "producer"} onClick={() => pickSide("producer")}>Producer, sells</button>
-              <button type="button" aria-pressed={side === "consumer"} onClick={() => pickSide("consumer")}>Consumer, buys</button>
-            </div>
-          </div>
-          <label>
-            <span>Hedge the delivery month</span>
-            <select value={Math.min(ci, mk.contracts.length - 1)} onChange={(e) => setCi(Number(e.target.value))}>
-              {mk.contracts.map((x, i) => (
-                <option key={x.contract} value={i}>
-                  {x.delivery} · {x.contract} · {fmtNum(x.price, priceDigits(x.price))}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
+    <section>
+      <h2 id="calculator">Price a hedge</h2>
+      <p>Choose a market and who the client is. A producer wants to protect a selling price, a consumer a buying price.</p>
+      <div className="calc-form">
+        <label>
+          Market
+          <select value={mi} onChange={(e) => pickMarket(Number(e.target.value))}>
+            {markets.map((m, i) => (
+              <option key={m.name} value={i}>{m.name}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Client
+          <select value={side} onChange={(e) => pickSide(e.target.value as Side)}>
+            <option value="producer">Producer (sells)</option>
+            <option value="consumer">Consumer (buys)</option>
+          </select>
+        </label>
+        <label>
+          Delivery month
+          <select value={Math.min(ci, mk.contracts.length - 1)} onChange={(e) => setCi(Number(e.target.value))}>
+            {mk.contracts.map((x, i) => (
+              <option key={x.contract} value={i}>{x.delivery}, {fmtNum(x.price, priceDigits(x.price))}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Volume ({vu.label})
+          <input type="number" inputMode="numeric" min={0} step={vu.qty / 10} value={qty}
+            onChange={(e) => setQty(Math.max(0, Number(e.target.value) || 0))} />
+        </label>
+        <label>
+          {producer ? "Lowest price accepted" : "Highest price accepted"}: {fmtNum(k, dg)} {mk.unit} ({level}% of the forward)
+          <input type="range" min={producer ? 75 : 100} max={producer ? 100 : 125} step={1}
+            value={level} onChange={(e) => setLevel(Number(e.target.value))} />
+        </label>
+        <label>
+          Volatility: {fmtNum(vol * 100, 1)}%
+          <input type="range" min={5} max={120} step={0.5} value={Math.round(vol * 200) / 2}
+            onChange={(e) => setVolIn(Number(e.target.value))} />
+          <small>
+            {volIn === null ? (
+              mk.benchmark && useBench
+                ? `${mk.vol_source}, ${fmtNum(mk.vol, 1)}%, divided by ${fmtNum(mk.benchmark.vol_ratio, 2)} for ${mk.benchmark.name}.`
+                : `${mk.vol_source}.`
+            ) : (
+              <>Your input. <button type="button" className="linkish" onClick={() => setVolIn(null)}>Reset to {fmtNum(baseVol, 1)}%</button></>
+            )}
+          </small>
+        </label>
+        {mk.benchmark && (
+          <label className="check">
+            <input type="checkbox" checked={useBench} onChange={(e) => { setUseBench(e.target.checked); setVolIn(null); }} />
             <span>
-              {side === "producer" ? "Floor" : "Cap"} at <b className="mono">{level}%</b> of the forward ·{" "}
-              <span className="mono">{fmtNum(k, dg)} {mk.unit}</span>
+              Price for {mk.benchmark.name} instead: this contract is {fmtNum(mk.benchmark.vol_ratio, 2)} times as volatile
+              (weekly returns since 2021, calibrated on Bloomberg)
             </span>
-            <input type="range" min={side === "producer" ? 75 : 100} max={side === "producer" ? 100 : 125} step={1}
-              value={level} onChange={(e) => setLevel(Number(e.target.value))} />
           </label>
-          <label>
-            <span>Vol <b className="mono">{fmtNum(vol * 100, 1)}%</b></span>
-            <input type="range" min={5} max={120} step={0.5} value={Math.round(vol * 200) / 2}
-              onChange={(e) => setVolIn(Number(e.target.value))} />
-            <small className="muted">
-              {volIn === null ? (
-                mk.benchmark && useBench
-                  ? `${mk.vol_source}, ${fmtNum(mk.vol, 1)}%, divided by ${fmtNum(mk.benchmark.vol_ratio, 2)} for ${mk.benchmark.name}.`
-                  : `${mk.vol_source}.`
-              ) : (
-                <>Your input. <button type="button" className="linkish" onClick={() => setVolIn(null)}>Reset to {fmtNum(baseVol, 1)}%</button></>
-              )}
-            </small>
-          </label>
-          {mk.benchmark && (
-            <label className="calc-check">
-              <input type="checkbox" checked={useBench} onChange={(e) => { setUseBench(e.target.checked); setVolIn(null); }} />
-              <span>
-                Price for a {mk.benchmark.name} hedge: this contract runs {fmtNum(mk.benchmark.vol_ratio, 2)}x its vol
-                (weekly returns since 2021, calibrated on Bloomberg)
-              </span>
-            </label>
-          )}
-          <label>
-            <span>Volume, {vu.label}</span>
-            <input type="number" inputMode="numeric" min={0} step={vu.qty / 10} value={qty}
-              onChange={(e) => setQty(Math.max(0, Number(e.target.value) || 0))} />
-          </label>
-        </div>
-
-        <div className="calc-out" key={flash} data-flash={flash > 0 ? "1" : undefined}>
-          <div className="calc-cards">
-            <div className="calc-card">
-              <div className="k">Forward</div>
-              <div className="v">{fmtNum(f, dg)}<small>{mk.unit}</small></div>
-              <div className="u">
-                {verb} {c.delivery} at {fmtSigned(fwdVsFront, 1)}% vs the front. No premium, no upside.
-              </div>
-            </div>
-            <div className="calc-card">
-              <div className="k">{side === "producer" ? "Put" : "Call"} at {level}%</div>
-              <div className="v">{fmtNum(res.prem, dg)}<small>{mk.unit}</small></div>
-              <div className="u">
-                {fmtNum((res.prem / f) * 100, 2)}% of the forward, {dollars(toDollars(res.prem))} on {fmtNum(qty, 0)} {vu.label}.{" "}
-                {side === "producer" ? "Worst price received" : "Worst price paid"}: {fmtNum(side === "producer" ? k - res.prem * grow : k + res.prem * grow, dg)}.
-              </div>
-            </div>
-            <div className="calc-card">
-              <div className="k">Zero-cost collar</div>
-              <div className="v">
-                {res.other ? fmtNum(res.other, dg) : "–"}<small>{side === "producer" ? "cap" : "floor"}</small>
-              </div>
-              <div className="u">
-                {res.other
-                  ? side === "producer"
-                    ? `Floor ${fmtNum(k, dg)}, cap ${fmtNum(res.other, dg)} (${fmtNum((res.other / f) * 100, 0)}% of the forward): the call sold pays for the put.`
-                    : `Cap ${fmtNum(k, dg)}, floor ${fmtNum(res.other, dg)} (${fmtNum((res.other / f) * 100, 0)}% of the forward): the put sold pays for the call.`
-                  : "No strike finances it at this vol."}
-              </div>
-            </div>
-          </div>
-          <PayoffChart fwd={f} series={series} unit={mk.unit} side={side} />
-          <p className="footnote">
-            {mk.name}: {c.contract}, option expiry in about {c.days} days. At-the-money {isCall ? "call" : "put"}{" "}
-            {fmtNum((res.atm / f) * 100, 2)}% of the forward. {calc.note}
-          </p>
-        </div>
+        )}
       </div>
+
+      <Facts rows={[
+        {
+          label: "Forward", value: `${fmtNum(f, dg)} ${mk.unit}`,
+          note: `${producer ? "Sell" : "Buy"} ${c.delivery} at a fixed price, ${fmtSigned(fwdVsFront, 1)}% against the nearest contract. Nothing to pay upfront.`,
+        },
+        {
+          label: `${producer ? "Put" : "Call"} at ${level}%`, value: `${fmtNum(res.prem, dg)} ${mk.unit}`,
+          note: `${fmtNum((res.prem / f) * 100, 2)}% of the forward, ${dollars(toDollars(res.prem))} for ${fmtNum(qty, 0)} ${vu.label}. `
+            + `Worst price ${producer ? "received" : "paid"}: ${fmtNum(producer ? k - res.prem * grow : k + res.prem * grow, dg)}.`,
+        },
+        {
+          label: "Zero-cost collar", value: res.other ? `${fmtNum(res.other, dg)} ${mk.unit}` : "–",
+          note: !res.other ? "No strike finances it at this volatility."
+            : producer ? `Floor at ${fmtNum(k, dg)}, cap at ${fmtNum(res.other, dg)}: the call sold pays for the put.`
+            : `Cap at ${fmtNum(k, dg)}, floor at ${fmtNum(res.other, dg)}: the put sold pays for the call.`,
+        },
+      ]} />
+      <PayoffChart fwd={f} series={series} unit={mk.unit} side={side} />
+      <p className="muted">
+        {mk.name}: {c.contract}, option expiry in about {c.days} days. At-the-money {isCall ? "call" : "put"}{" "}
+        {fmtNum((res.atm / f) * 100, 2)}% of the forward. {calc.note}
+      </p>
     </section>
   );
 }

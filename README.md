@@ -11,10 +11,10 @@ One site, six desk notes, regenerated from free market and public data:
 | `/hedging` | [lonb3k/vol-dashboard](https://github.com/lonb3k/vol-dashboard) (`sheet/hedging.json`) | Corporate-hedging note: what a 12-month forward locks in and what optionality costs against history, for energy, metals and grains |
 | `/norway` | private research repo; aggregate sheet committed here as `sheet/norway.json` | Norwegian gas maintenance: how Gassco's planned end dates slip, the physical check on ENTSOG flows, the forward test of a frozen forecast table. Aggregates only until Gassco's terms on reuse are confirmed |
 
-Each page is a note: headline tiles with sparklines, sentences with the numbers filled in, two to
-four trade ideas ranked by **historical conditional expectation against historical worst case**
+Each page is a plain document: a summary, a table of key numbers with the terms explained, sentences with
+the numbers filled in, two to four trade ideas ranked by **historical conditional expectation against historical worst case**
 (on `/book`, the desk's axes ranked by limit usage),
-and the project's own Plotly figures as an annex.
+and the project's own Plotly figures. The design is deliberately plain: white page, system font, tables, no effects.
 
 ## How it works
 
@@ -28,9 +28,7 @@ src/<pkg>/sheet.py  ->  python scripts/build_sheet.py  ->  sheet/latest.json  ->
 - The site is Next.js 15 (App Router). Pages read `https://raw.githubusercontent.com/<repo>/main/sheet/latest.json`
   on the server and revalidate every 30 minutes, so a new commit of the JSON shows up without a redeploy.
 - Charts are the projects' Plotly figures, serialized to JSON on the Python side (template stripped,
-  dates shortened, series thinned to 500 points) and rendered client-side with the same hues
-  stepped for a dark surface (the validated palette: blue `#3987e5`, orange `#d95926`, aqua
-  `#199e70`, red `#e66767`).
+  dates shortened, series thinned to 500 points) and rendered client-side.
 
 ## The JSON contract
 
@@ -63,9 +61,8 @@ Cloud ([vol](https://lonb3k-vol-dashboard.streamlit.app), [dispersion](https://l
 
 ## Deploy
 
-The Vercel project `morning-sheet` (account ramzan-7284) is not linked to GitHub: the Vercel GitHub app
-is not installed on that account. Deployments are created through the Vercel API with the source files
-inline (`create_deployment` with `files`; unchanged files can be referenced by SHA1 and size). The
+The Vercel project `morning-sheet` (account ramzan-7284) is not linked to GitHub. Deploy with the Vercel CLI
+(`npx vercel deploy --prod`). The
 production alias is https://morning-sheet-olive.vercel.app. Because the pages revalidate the
 JSON every 30 minutes, the daily data refresh needs no redeploy; only code changes do.
 

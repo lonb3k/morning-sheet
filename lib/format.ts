@@ -10,11 +10,18 @@ export function fmtSigned(v: number | null | undefined, digits = 1): string {
   return v > 0 ? `+${s}` : v < 0 ? `−${s}` : s;
 }
 
+/** "20.5%", "−10.9 pts", "0.44x": a headline number with its unit. */
+export function fmtValue(v: number | null, unit: string): string {
+  const u = unit.trim();
+  const n = fmtNum(v, tileDigits(v, unit)).replace("-", "−");
+  return u === "" || v === null ? n : u === "%" || u === "x" ? n + u : `${n} ${u}`;
+}
+
 /** Digits for a tile value: integers for prices, otherwise one decimal (two for small ratios). */
 export function tileDigits(v: number | null, unit: string): number {
   if (v === null) return 1;
   if (unit.startsWith("k$") || unit === "trades") return 0;
-  if (unit.startsWith("events")) return 0;                   // the Norway sheet: counts   // the book: thousands of dollars, counts
+  if (unit.startsWith("events")) return 0;
   if (unit === "m$") return 2;
   if (unit === "" && Math.abs(v) >= 100) return 0;
   if (unit === "" && Math.abs(v) < 10) return 2;
@@ -22,14 +29,8 @@ export function tileDigits(v: number | null, unit: string): number {
   return 1;
 }
 
-export function fmtDate(iso: string): string {
-  const d = new Date(iso + (iso.length === 10 ? "T00:00:00Z" : ""));
-  return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-}
-
-export function fmtDateTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+export function fmtDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 /** Tiny inline emphasis: *text* becomes <em>. Nothing else is interpreted. */
