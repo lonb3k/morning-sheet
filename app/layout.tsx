@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Nav />
         <main>{children}</main>
         <footer>
-          Built by Ramzan Makhmaev, ESCP. Data from Yahoo Finance, CBOE, Gassco and ENTSOG, calibrated on Bloomberg history.
+          Built by Ramzan Macarel, ESCP. Data from Yahoo Finance, CBOE, Gassco and ENTSOG, calibrated on Bloomberg history.
           A student research project, not investment advice. <a href="https://github.com/lonb3k">GitHub</a>
         </footer>
       </body>
