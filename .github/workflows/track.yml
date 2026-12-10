@@ -1,0 +1,49 @@
+name: Track record of the top ideas
+
+# Rebuilds sheet/track.json from the commit history of the three research sheets.
+# The sheets run at 22:15-22:45 UTC but GitHub can start them hours late, so this runs twice: after midnight and
+# again mid-morning UTC. Each run recomputes everything, so a late or repeated run does no harm.
+on:
+  schedule:
+    - cron: "30 1 * * 2-6"
+    - cron: "0 14 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: lonb3k/vol-dashboard
+          path: repos/vol_dashboard
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: lonb3k/dispersion
+          path: repos/dispersion
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: lonb3k/basket-optimizer
+          path: repos/basket_optimizer
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r repos/dispersion/requirements.txt
+      - name: Build the track record
+        run: python track/build_track.py --root repos
+      - name: Commit it
+        run: |
+          git config user.name "track-bot"
+          git config user.email "track-bot@localhost"
+          git add sheet/track.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Track record $(date -u +%F)"
+          git pull --rebase origin main
+          git push

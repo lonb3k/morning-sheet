@@ -58,4 +58,12 @@ export const TERMS: Record<Slug, [string, string][]> = {
     ["mcm", "million cubic metres of gas."],
     ["Forward test", "forecasts fixed in advance and checked against maintenances that had not started yet."],
   ],
+  track: [
+    ["Top idea", "the trade idea a sheet ranks first that day: best average result per unit of worst case."],
+    ["P&L", "profit and loss, in euros."],
+    ["Worst case", "the largest loss the idea made in its own backtest, printed on the sheet; each trade here risks €10,000 of it."],
+    ["Open, closed", "a trade is closed after 21 sessions (one month); before that it is open and marked at the day's value."],
+    ["Accrual", "how a swap on volatility or correlation is marked before it ends: the result so far times the share of the month elapsed."],
+    ["Vol pts, corr pts", "volatility or correlation points, the unit those swaps pay in."],
+  ],
 };

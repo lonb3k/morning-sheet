@@ -42,7 +42,7 @@ export default async function SheetPage({ params }: { params: Promise<{ slug: st
     ["numbers", "Key numbers"],
     ...(sheet.calculator ? [["calculator", "Price a hedge"]] : []),
     ["read", "Analysis"],
-    ["ideas", ideas.split(",")[0]],
+    ...(sheet.ideas.length ? [["ideas", ideas.split(",")[0]]] : []),
     ...(sheet.charts.length ? [["charts", "Charts"]] : []),
     ["notes", "Notes"],
   ];
@@ -82,7 +82,7 @@ export default async function SheetPage({ params }: { params: Promise<{ slug: st
         <SectionBlock key={i} s={s} />
       ))}
 
-      <h2 id="ideas">{ideas}</h2>
+      {sheet.ideas.length > 0 && <h2 id="ideas">{ideas}</h2>}
       {sheet.ideas.map((idea) => (
         <IdeaCard key={idea.rank} idea={idea} />
       ))}

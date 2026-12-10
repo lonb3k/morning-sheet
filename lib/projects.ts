@@ -33,6 +33,18 @@ export const PROJECTS = [
     file: "latest.json",
   },
   {
+    slug: "track",
+    app: "",
+    name: "Track record",
+    short: "What trading each sheet's top idea every day would have earned so far.",
+    // Built from the three sheets' commit history by track/build_track.py and committed here.
+    repo: "lonb3k/morning-sheet",
+    dir: "morning_sheet",
+    port: 0,
+    file: "track.json",
+    refresh: "rebuilt every weekday from the history of the Volatility, Dispersion and Basket sheets",
+  },
+  {
     slug: "book",
     app: "",
     name: "Book",

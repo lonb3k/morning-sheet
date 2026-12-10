@@ -12,7 +12,7 @@ export default async function Home() {
       <h1>Morning sheets</h1>
       <p>
         Six short market notes. Each one takes the latest public data, runs a research project on it and writes up the result.
-        The numbers and the text update automatically.
+        The numbers and the text update automatically. The track record shows what their trade ideas would have earned.
       </p>
       <ul className="index">
         {PROJECTS.map((p) => {
